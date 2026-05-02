@@ -134,7 +134,93 @@ export default function Home() {
 
   const getCombinedPreview = () => {
     if (!currentCode) return "";
-    return `<!DOCTYPE html><html><head><style>${currentCode.css}</style></head><body>${currentCode.html}<script>${currentCode.js}<\/script></body></html>`;
+
+    const errorUI = `
+<style>
+  #__preview-error {
+    display: none;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: #1e1e2e;
+    color: #f38ba8;
+    font-family: monospace;
+    font-size: 12px;
+    padding: 10px 14px;
+    border-top: 2px solid #f38ba8;
+    z-index: 9999;
+    max-height: 40%;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  #__preview-error strong { color: #fab387; }
+</style>
+<div id="__preview-error"></div>
+<script>
+  (function() {
+    function showError(msg) {
+      var el = document.getElementById('__preview-error');
+      if (!el) return;
+      el.style.display = 'block';
+      el.innerHTML = '<strong>Error en la vista previa</strong>\\n' +
+        (typeof msg === 'string' ? msg : JSON.stringify(msg));
+    }
+
+    // CRITICAL: return true to mark the error as handled so the browser
+    // does NOT propagate it as a cross-origin error to the parent window.
+    window.onerror = function(msg, src, line, col, err) {
+      var text = err ? (err.stack || err.message || String(msg)) : String(msg);
+      showError(text + (line ? ' (línea ' + line + ')' : ''));
+      return true;
+    };
+
+    window.addEventListener('error', function(e) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.error) showError(e.error.stack || e.error.message || String(e.error));
+    }, true);
+
+    window.addEventListener('unhandledrejection', function(e) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      var msg = e.reason instanceof Error
+        ? (e.reason.stack || e.reason.message)
+        : String(e.reason);
+      showError(msg);
+    });
+  })();
+<\/script>`;
+
+    const safeJs = `
+<script>
+  (function() {
+    try {
+      ${currentCode.js}
+    } catch (err) {
+      var el = document.getElementById('__preview-error');
+      if (el) {
+        el.style.display = 'block';
+        el.innerHTML = '<strong>Error en script generado</strong>\\n' + (err.stack || err.message || String(err));
+      }
+    }
+  })();
+<\/script>`;
+
+    return `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>${currentCode.css}</style>
+  ${errorUI}
+</head>
+<body>
+  ${currentCode.html}
+  ${safeJs}
+</body>
+</html>`;
   };
 
   const isGenerating = genStatus === "streaming";
