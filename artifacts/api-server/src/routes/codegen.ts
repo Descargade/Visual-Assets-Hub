@@ -6,20 +6,7 @@ import { openai } from "@workspace/integrations-openai-ai-server";
 
 const router = Router();
 
-// POST /api/codegen/generate — stream code generation via SSE
-router.post("/codegen/generate", async (req, res) => {
-  const { prompt } = req.body as { prompt?: string };
-
-  if (!prompt || typeof prompt !== "string" || prompt.trim().length === 0) {
-    res.status(400).json({ error: "prompt is required" });
-    return;
-  }
-
-  res.setHeader("Content-Type", "text/event-stream");
-  res.setHeader("Cache-Control", "no-cache");
-  res.setHeader("Connection", "keep-alive");
-
-  const systemPrompt = `You are an expert frontend developer. Given a description, generate clean, modern, responsive frontend code.
+const CODE_SYSTEM_PROMPT = `You are an expert frontend developer. Given a description, generate clean, modern, responsive frontend code.
 
 CRITICAL: You MUST respond with ONLY a valid JSON object in this exact format, nothing else:
 {
@@ -38,60 +25,150 @@ Rules for the generated code:
 - Include placeholder content that matches the requested design.
 - Add helpful comments explaining key sections.`;
 
+async function streamCompletion(
+  messages: { role: "system" | "user" | "assistant"; content: string }[],
+  res: import("express").Response,
+  savePrompt: string,
+): Promise<void> {
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache");
+  res.setHeader("Connection", "keep-alive");
+
   let fullResponse = "";
 
+  const stream = await openai.chat.completions.create({
+    model: "gpt-5.4",
+    max_completion_tokens: 8192,
+    messages,
+    stream: true,
+  });
+
+  for await (const chunk of stream) {
+    const content = chunk.choices[0]?.delta?.content;
+    if (content) {
+      fullResponse += content;
+      res.write(`data: ${JSON.stringify({ type: "chunk", content })}\n\n`);
+    }
+  }
+
+  let html = "";
+  let css = "";
+  let js = "";
+
   try {
-    const stream = await openai.chat.completions.create({
-      model: "gpt-5.4",
-      max_completion_tokens: 8192,
-      messages: [
-        { role: "system", content: systemPrompt },
+    const jsonMatch = fullResponse.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      const parsed = JSON.parse(jsonMatch[0]) as { html?: string; css?: string; js?: string };
+      html = parsed.html ?? "";
+      css = parsed.css ?? "";
+      js = parsed.js ?? "";
+    }
+  } catch {
+    html = fullResponse;
+  }
+
+  const [saved] = await db.insert(codeGenerationsTable).values({
+    prompt: savePrompt,
+    html,
+    css,
+    js,
+  }).returning();
+
+  res.write(`data: ${JSON.stringify({ type: "done", id: saved?.id, html, css, js })}\n\n`);
+  res.end();
+}
+
+// POST /api/codegen/generate — stream code generation via SSE
+router.post("/codegen/generate", async (req, res) => {
+  const { prompt } = req.body as { prompt?: string };
+
+  if (!prompt || typeof prompt !== "string" || prompt.trim().length === 0) {
+    res.status(400).json({ error: "prompt is required" });
+    return;
+  }
+
+  try {
+    await streamCompletion(
+      [
+        { role: "system", content: CODE_SYSTEM_PROMPT },
         { role: "user", content: `Generate frontend code for: ${prompt.trim()}` },
       ],
-      stream: true,
-    });
-
-    for await (const chunk of stream) {
-      const content = chunk.choices[0]?.delta?.content;
-      if (content) {
-        fullResponse += content;
-        res.write(`data: ${JSON.stringify({ type: "chunk", content })}\n\n`);
-      }
-    }
-
-    // Parse the final response to extract HTML/CSS/JS
-    let html = "";
-    let css = "";
-    let js = "";
-
-    try {
-      // Try to extract JSON from the response
-      const jsonMatch = fullResponse.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        const parsed = JSON.parse(jsonMatch[0]) as { html?: string; css?: string; js?: string };
-        html = parsed.html ?? "";
-        css = parsed.css ?? "";
-        js = parsed.js ?? "";
-      }
-    } catch {
-      req.log.warn("Failed to parse AI response as JSON, using raw response");
-      html = fullResponse;
-    }
-
-    // Save to DB
-    const [saved] = await db.insert(codeGenerationsTable).values({
-      prompt: prompt.trim(),
-      html,
-      css,
-      js,
-    }).returning();
-
-    res.write(`data: ${JSON.stringify({ type: "done", id: saved?.id, html, css, js })}\n\n`);
-    res.end();
+      res,
+      prompt.trim(),
+    );
   } catch (err) {
     req.log.error({ err }, "Error generating code");
-    res.write(`data: ${JSON.stringify({ type: "error", error: "Failed to generate code" })}\n\n`);
-    res.end();
+    if (!res.headersSent) {
+      res.status(500).json({ error: "Failed to generate code" });
+    } else {
+      res.write(`data: ${JSON.stringify({ type: "error", error: "Failed to generate code" })}\n\n`);
+      res.end();
+    }
+  }
+});
+
+// POST /api/codegen/refine — refine existing code via SSE
+router.post("/codegen/refine", async (req, res) => {
+  const { refinementPrompt, html, css, js } = req.body as {
+    refinementPrompt?: string;
+    html?: string;
+    css?: string;
+    js?: string;
+  };
+
+  if (!refinementPrompt || typeof refinementPrompt !== "string" || refinementPrompt.trim().length === 0) {
+    res.status(400).json({ error: "refinementPrompt is required" });
+    return;
+  }
+
+  const refineSystemPrompt = `You are an expert frontend developer. You will receive existing HTML, CSS, and JavaScript code and a refinement instruction. Modify the code according to the instruction while keeping everything else intact.
+
+CRITICAL: You MUST respond with ONLY a valid JSON object in this exact format, nothing else:
+{
+  "html": "<the complete updated HTML code here>",
+  "css": "<the complete updated CSS code here>",
+  "js": "<the complete updated JavaScript code here>"
+}
+
+Rules:
+- Only change what the instruction requires. Keep the rest as-is.
+- Maintain the same overall structure and layout unless asked to change it.
+- Ensure the result is still responsive and functional.
+- The output must be complete — not a diff or partial code.`;
+
+  const userMessage = `Here is the existing code:
+
+=== HTML ===
+${html ?? ""}
+
+=== CSS ===
+${css ?? ""}
+
+=== JavaScript ===
+${js ?? ""}
+
+=== Refinement instruction ===
+${refinementPrompt.trim()}
+
+Apply only the requested changes and return the complete updated code as JSON.`;
+
+  try {
+    await streamCompletion(
+      [
+        { role: "system", content: refineSystemPrompt },
+        { role: "user", content: userMessage },
+      ],
+      res,
+      `[Refinado] ${refinementPrompt.trim()}`,
+    );
+  } catch (err) {
+    req.log.error({ err }, "Error refining code");
+    if (!res.headersSent) {
+      res.status(500).json({ error: "Failed to refine code" });
+    } else {
+      res.write(`data: ${JSON.stringify({ type: "error", error: "Failed to refine code" })}\n\n`);
+      res.end();
+    }
   }
 });
 

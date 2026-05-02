@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import { useMemo } from "react";
 import hljs from "highlight.js";
 import "highlight.js/styles/atom-one-dark.css";
 import { cn } from "@/lib/utils";
@@ -10,24 +10,21 @@ interface CodeBlockProps {
 }
 
 export function CodeBlock({ language, code, className }: CodeBlockProps) {
-  const codeRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    if (codeRef.current) {
-      // @ts-ignore
-      delete codeRef.current.dataset.highlighted;
-      hljs.highlightElement(codeRef.current);
+  const highlighted = useMemo(() => {
+    try {
+      const lang = hljs.getLanguage(language) ? language : "plaintext";
+      return hljs.highlight(code || "", { language: lang }).value;
+    } catch {
+      return code || "";
     }
   }, [code, language]);
 
   return (
-    <pre className={cn("rounded-lg bg-[#282c34] p-4 overflow-auto", className)}>
+    <pre className={cn("rounded-lg bg-[#282c34] p-4 overflow-auto h-full m-0", className)}>
       <code
-        ref={codeRef}
         className={cn(`language-${language}`, "font-mono text-sm")}
-      >
-        {code}
-      </code>
+        dangerouslySetInnerHTML={{ __html: highlighted }}
+      />
     </pre>
   );
 }
