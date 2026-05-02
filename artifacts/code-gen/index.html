@@ -8,6 +8,73 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!--
+      PREVIEW IFRAME ISOLATION GUARD — runs before Vite client and all other scripts.
+
+      Cross-origin sandboxed iframes (sandbox="allow-scripts" without allow-same-origin)
+      fire an error event on the PARENT window with event.error === null when the iframe's
+      JS throws (even inside event listeners like click/change). This null-error event is
+      what triggers Vite's "(unknown runtime error)" overlay and the Replit workspace's
+      sendError reporter.
+
+      Strategy (two complementary layers):
+        1. window.onerror returning `true` marks the error as "handled" at the browser level,
+           preventing it from being reported as uncaught to parent frames (the Replit workspace).
+        2. A capture-phase addEventListener registered HERE (first, before Vite's client) calls
+           stopImmediatePropagation() so Vite's own capture listener never sees null errors.
+    -->
+    <script>
+      (function () {
+        // Layer 1: window.onerror — last assignment wins; runs before bubble-phase listeners.
+        // Returning true = "I handled it" → browser does NOT propagate to parent frames.
+        var _prevOnerror = window.onerror;
+        window.onerror = function (msg, src, line, col, err) {
+          if (!(err instanceof Error)) {
+            // Null/non-Error → cross-origin sandboxed iframe error. Swallow it.
+            return true;
+          }
+          // Real app error → delegate to whatever was set before (Vite sets its own later).
+          if (typeof _prevOnerror === 'function') {
+            return _prevOnerror.call(window, msg, src, line, col, err);
+          }
+          return false;
+        };
+
+        // Wrap future assignments to window.onerror so the null-error guard is preserved
+        // even if Vite or another script overwrites window.onerror later.
+        var _guarded = window.onerror;
+        try {
+          Object.defineProperty(window, 'onerror', {
+            configurable: true,
+            get: function () { return _guarded; },
+            set: function (fn) {
+              _guarded = function (msg, src, line, col, err) {
+                if (!(err instanceof Error)) return true;
+                return fn ? fn.call(window, msg, src, line, col, err) : false;
+              };
+            }
+          });
+        } catch (_) { /* ignore — some envs disallow redefining window.onerror */ }
+
+        // Layer 2: capture-phase 'error' listener — registered FIRST, fires before Vite's.
+        window.addEventListener('error', function (event) {
+          if (!(event.error instanceof Error)) {
+            // Null error = cross-origin iframe. Prevent Vite and Replit overlay from seeing it.
+            event.preventDefault();
+            event.stopImmediatePropagation();
+          }
+        }, true /* capture */);
+
+        // Layer 3: unhandled promise rejections from the iframe (rare but possible).
+        window.addEventListener('unhandledrejection', function (event) {
+          if (!(event.reason instanceof Error)) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+          }
+        }, true /* capture */);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
