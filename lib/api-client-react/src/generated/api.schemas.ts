@@ -8,3 +8,31 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface GenerateCodeBody {
+  /** Natural language description of the webpage to generate */
+  prompt: string;
+  /** Optional ID of a previous generation to regenerate/refine */
+  historyId?: number | null;
+}
+
+export interface CodeHistoryItem {
+  id: number;
+  prompt: string;
+  html: string;
+  css: string;
+  js: string;
+  createdAt: string;
+}
+
+export interface CodeHistoryList {
+  items: CodeHistoryItem[];
+}
+
+export interface ErrorResponse {
+  error: string;
+}
+
+export interface SuccessResponse {
+  success: boolean;
+}

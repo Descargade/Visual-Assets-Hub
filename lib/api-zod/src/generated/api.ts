@@ -14,3 +14,61 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * Uses AI to generate HTML, CSS, and JavaScript code from a natural language description
+ * @summary Generate frontend code from a prompt
+ */
+export const GenerateCodeBody = zod.object({
+  prompt: zod
+    .string()
+    .describe("Natural language description of the webpage to generate"),
+  historyId: zod
+    .number()
+    .nullish()
+    .describe("Optional ID of a previous generation to regenerate\/refine"),
+});
+
+/**
+ * Returns a list of past code generation prompts and their results
+ * @summary Get prompt history
+ */
+export const GetCodeHistoryResponse = zod.object({
+  items: zod.array(
+    zod.object({
+      id: zod.number(),
+      prompt: zod.string(),
+      html: zod.string(),
+      css: zod.string(),
+      js: zod.string(),
+      createdAt: zod.coerce.date(),
+    }),
+  ),
+});
+
+/**
+ * @summary Get a specific past generation
+ */
+export const GetCodeHistoryItemParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetCodeHistoryItemResponse = zod.object({
+  id: zod.number(),
+  prompt: zod.string(),
+  html: zod.string(),
+  css: zod.string(),
+  js: zod.string(),
+  createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Delete a specific past generation
+ */
+export const DeleteCodeHistoryItemParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const DeleteCodeHistoryItemResponse = zod.object({
+  success: zod.boolean(),
+});

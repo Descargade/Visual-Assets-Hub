@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: codegen
+    description: AI code generation operations
 paths:
   /healthz:
     get:
@@ -24,6 +26,97 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /codegen/generate:
+    post:
+      operationId: generateCode
+      tags: [codegen]
+      summary: Generate frontend code from a prompt
+      description: Uses AI to generate HTML, CSS, and JavaScript code from a natural language description
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateCodeBody"
+      responses:
+        "200":
+          description: Generated code (streamed as SSE)
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /codegen/history:
+    get:
+      operationId: getCodeHistory
+      tags: [codegen]
+      summary: Get prompt history
+      description: Returns a list of past code generation prompts and their results
+      responses:
+        "200":
+          description: List of past generations
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CodeHistoryList"
+  /codegen/history/{id}:
+    get:
+      operationId: getCodeHistoryItem
+      tags: [codegen]
+      summary: Get a specific past generation
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Code generation item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CodeHistoryItem"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteCodeHistoryItem
+      tags: [codegen]
+      summary: Delete a specific past generation
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +126,61 @@ components:
           type: string
       required:
         - status
-
+    GenerateCodeBody:
+      type: object
+      properties:
+        prompt:
+          type: string
+          description: Natural language description of the webpage to generate
+        historyId:
+          type: integer
+          nullable: true
+          description: Optional ID of a previous generation to regenerate/refine
+      required:
+        - prompt
+    CodeHistoryItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        prompt:
+          type: string
+        html:
+          type: string
+        css:
+          type: string
+        js:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - prompt
+        - html
+        - css
+        - js
+        - createdAt
+    CodeHistoryList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CodeHistoryItem"
+      required:
+        - items
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+      required:
+        - success

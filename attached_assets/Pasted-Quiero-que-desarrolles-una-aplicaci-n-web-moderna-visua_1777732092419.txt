@@ -1,0 +1,53 @@
+Quiero que desarrolles una aplicación web moderna, visualmente atractiva y fácil de usar, que funcione como un generador de código frontend con IA integrada.
+
+OBJETIVO PRINCIPAL
+
+La app debe permitir que el usuario escriba en lenguaje natural una descripción de una página web (por ejemplo: “una landing page moderna para un gimnasio con animaciones”) y la IA debe generar automáticamente el código completo separado en:
+
+HTML
+CSS
+JavaScript
+
+Cada uno debe mostrarse por separado en la interfaz.
+
+DISEÑO DE LA INTERFAZ
+Interfaz moderna, limpia y profesional, estilo editor tipo VS Code + ChatGPT.
+Layout dividido en dos secciones:
+Izquierda: input tipo chat o prompt donde el usuario escribe su idea.
+Derecha: panel de salida del código.
+En la derecha debe haber tres pestañas:
+HTML
+CSS
+JS
+Cada pestaña muestra su código en un editor con resaltado de sintaxis.
+Botones para copiar cada sección por separado.
+Botón para copiar todo el proyecto completo.
+Modo oscuro por defecto con opción de cambiar a modo claro.
+FUNCIONALIDAD DE IA
+La IA debe generar código frontend a partir del texto del usuario.
+Debe separar correctamente el código en HTML, CSS y JS.
+El código generado debe ser limpio, ordenado y funcional.
+Debe incluir comentarios simples cuando sea necesario.
+Debe generar diseños modernos y visualmente atractivos.
+CALIDAD DEL CÓDIGO GENERADO
+
+Las páginas deben ser:
+
+Responsivas (mobile y desktop)
+Modernas (estilo SaaS / startup / portfolio actual)
+Con animaciones suaves (hover, fade, transitions)
+Buen uso de estructura HTML semántica
+CSS organizado y limpio
+JavaScript funcional sin sobrecomplicar
+FUNCIONES ADICIONALES
+Botón para previsualizar la página en un iframe.
+Botón “Nuevo proyecto” para reiniciar todo.
+Posibilidad de editar el código generado manualmente.
+Historial de prompts generados (opcional).
+TECNOLOGÍA
+React o JavaScript vanilla (preferido React si es posible)
+CSS moderno o Tailwind
+Integración con API de IA si es necesario
+OBJETIVO FINAL
+
+Crear una herramienta tipo “generador de sitios web con IA” similar a un mini v0.dev + ChatGPT + editor de código, enfocada en generar páginas frontend simples pero muy bien diseñadas.

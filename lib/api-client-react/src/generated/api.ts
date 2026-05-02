@@ -5,18 +5,28 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type {
+  MutationFunction,
   QueryFunction,
   QueryKey,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { HealthStatus } from "./api.schemas";
+import type {
+  CodeHistoryItem,
+  CodeHistoryList,
+  ErrorResponse,
+  GenerateCodeBody,
+  HealthStatus,
+  SuccessResponse,
+} from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
-import type { ErrorType } from "../custom-fetch";
+import type { ErrorType, BodyType } from "../custom-fetch";
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -99,3 +109,337 @@ export function useHealthCheck<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * Uses AI to generate HTML, CSS, and JavaScript code from a natural language description
+ * @summary Generate frontend code from a prompt
+ */
+export const getGenerateCodeUrl = () => {
+  return `/api/codegen/generate`;
+};
+
+export const generateCode = async (
+  generateCodeBody: GenerateCodeBody,
+  options?: RequestInit,
+): Promise<string> => {
+  return customFetch<string>(getGenerateCodeUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(generateCodeBody),
+  });
+};
+
+export const getGenerateCodeMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof generateCode>>,
+    TError,
+    { data: BodyType<GenerateCodeBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof generateCode>>,
+  TError,
+  { data: BodyType<GenerateCodeBody> },
+  TContext
+> => {
+  const mutationKey = ["generateCode"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof generateCode>>,
+    { data: BodyType<GenerateCodeBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return generateCode(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GenerateCodeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof generateCode>>
+>;
+export type GenerateCodeMutationBody = BodyType<GenerateCodeBody>;
+export type GenerateCodeMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Generate frontend code from a prompt
+ */
+export const useGenerateCode = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof generateCode>>,
+    TError,
+    { data: BodyType<GenerateCodeBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof generateCode>>,
+  TError,
+  { data: BodyType<GenerateCodeBody> },
+  TContext
+> => {
+  return useMutation(getGenerateCodeMutationOptions(options));
+};
+
+/**
+ * Returns a list of past code generation prompts and their results
+ * @summary Get prompt history
+ */
+export const getGetCodeHistoryUrl = () => {
+  return `/api/codegen/history`;
+};
+
+export const getCodeHistory = async (
+  options?: RequestInit,
+): Promise<CodeHistoryList> => {
+  return customFetch<CodeHistoryList>(getGetCodeHistoryUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetCodeHistoryQueryKey = () => {
+  return [`/api/codegen/history`] as const;
+};
+
+export const getGetCodeHistoryQueryOptions = <
+  TData = Awaited<ReturnType<typeof getCodeHistory>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getCodeHistory>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetCodeHistoryQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getCodeHistory>>> = ({
+    signal,
+  }) => getCodeHistory({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getCodeHistory>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetCodeHistoryQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getCodeHistory>>
+>;
+export type GetCodeHistoryQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get prompt history
+ */
+
+export function useGetCodeHistory<
+  TData = Awaited<ReturnType<typeof getCodeHistory>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getCodeHistory>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetCodeHistoryQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get a specific past generation
+ */
+export const getGetCodeHistoryItemUrl = (id: number) => {
+  return `/api/codegen/history/${id}`;
+};
+
+export const getCodeHistoryItem = async (
+  id: number,
+  options?: RequestInit,
+): Promise<CodeHistoryItem> => {
+  return customFetch<CodeHistoryItem>(getGetCodeHistoryItemUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetCodeHistoryItemQueryKey = (id: number) => {
+  return [`/api/codegen/history/${id}`] as const;
+};
+
+export const getGetCodeHistoryItemQueryOptions = <
+  TData = Awaited<ReturnType<typeof getCodeHistoryItem>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getCodeHistoryItem>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetCodeHistoryItemQueryKey(id);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getCodeHistoryItem>>
+  > = ({ signal }) => getCodeHistoryItem(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getCodeHistoryItem>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetCodeHistoryItemQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getCodeHistoryItem>>
+>;
+export type GetCodeHistoryItemQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get a specific past generation
+ */
+
+export function useGetCodeHistoryItem<
+  TData = Awaited<ReturnType<typeof getCodeHistoryItem>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getCodeHistoryItem>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetCodeHistoryItemQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Delete a specific past generation
+ */
+export const getDeleteCodeHistoryItemUrl = (id: number) => {
+  return `/api/codegen/history/${id}`;
+};
+
+export const deleteCodeHistoryItem = async (
+  id: number,
+  options?: RequestInit,
+): Promise<SuccessResponse> => {
+  return customFetch<SuccessResponse>(getDeleteCodeHistoryItemUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteCodeHistoryItemMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteCodeHistoryItem>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteCodeHistoryItem>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteCodeHistoryItem"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteCodeHistoryItem>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteCodeHistoryItem(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteCodeHistoryItemMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteCodeHistoryItem>>
+>;
+
+export type DeleteCodeHistoryItemMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Delete a specific past generation
+ */
+export const useDeleteCodeHistoryItem = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteCodeHistoryItem>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteCodeHistoryItem>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteCodeHistoryItemMutationOptions(options));
+};

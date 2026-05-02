@@ -1,2 +1,9 @@
 export * from "./generated/api";
-export * from "./generated/types";
+export type {
+  CodeHistoryItem,
+  CodeHistoryList,
+  ErrorResponse,
+  GenerateCodeBody,
+  HealthStatus,
+  SuccessResponse,
+} from "./generated/types";
