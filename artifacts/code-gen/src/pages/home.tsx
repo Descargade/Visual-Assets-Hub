@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { 
   useGetCodeHistory, 
@@ -35,7 +35,7 @@ export default function Home() {
   const { data: selectedItemData, isLoading: selectedItemLoading } = useGetCodeHistoryItem(selectedHistoryId!, {
     query: {
       enabled: !!selectedHistoryId,
-      queryKey: ["codeHistoryItem", selectedHistoryId] // Orval's generated key function wasn't completely right in signature usage, fallback to custom if needed, but we should use getGetCodeHistoryItemQueryKey
+      queryKey: ["codeHistoryItem", selectedHistoryId]
     }
   });
 
@@ -43,7 +43,7 @@ export default function Home() {
     mutation: {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getGetCodeHistoryQueryKey() });
-        toast({ title: "Item deleted" });
+        toast({ title: "Elemento eliminado" });
         if (selectedHistoryId) {
           handleNewProject();
         }
@@ -104,7 +104,7 @@ export default function Home() {
 
   return (
     <div className="flex h-screen w-full flex-col bg-background text-foreground overflow-hidden font-sans">
-      {/* Top Navigation */}
+      {/* Barra superior */}
       <header className="flex h-14 shrink-0 items-center justify-between border-b border-border/40 px-4 lg:px-6">
         <div className="flex items-center gap-2 font-semibold text-primary">
           <Sparkles className="h-5 w-5" />
@@ -116,22 +116,22 @@ export default function Home() {
           </Button>
           <Button variant="outline" size="sm" onClick={handleNewProject} className="gap-2">
             <Plus className="h-4 w-4" />
-            New Project
+            Nuevo proyecto
           </Button>
         </div>
       </header>
 
-      {/* Main Content */}
+      {/* Contenido principal */}
       <div className="flex flex-1 overflow-hidden">
-        {/* Left Panel: Prompt & History */}
+        {/* Panel izquierdo: Prompt e Historial */}
         <div className="flex w-80 flex-col border-r border-border/40 bg-sidebar">
-          {/* Prompt Area */}
+          {/* Área de prompt */}
           <div className="flex flex-col gap-3 border-b border-border/40 p-4">
-            <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Prompt</label>
+            <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Descripción</label>
             <Textarea 
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              placeholder="A landing page for a gym with animations..."
+              placeholder="Una landing page para un gimnasio con animaciones..."
               className="min-h-[120px] resize-none bg-background focus-visible:ring-primary font-mono text-sm"
               onKeyDown={(e) => {
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
@@ -146,21 +146,21 @@ export default function Home() {
               className="w-full gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
             >
               {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-              {isGenerating ? "Generating..." : "Generate"}
+              {isGenerating ? "Generando..." : "Generar"}
             </Button>
-            <p className="text-[10px] text-muted-foreground text-center">Press Cmd/Ctrl + Enter to generate</p>
+            <p className="text-[10px] text-muted-foreground text-center">Presiona Cmd/Ctrl + Enter para generar</p>
           </div>
 
-          {/* History Sidebar */}
+          {/* Historial */}
           <div className="flex flex-1 flex-col overflow-hidden">
             <div className="p-4 pb-2">
-              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">History</label>
+              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Historial</label>
             </div>
             <div className="flex-1 overflow-y-auto p-2 space-y-1">
               {historyLoading ? (
                 <div className="flex justify-center p-4"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div>
               ) : historyData?.items.length === 0 ? (
-                <div className="p-4 text-center text-sm text-muted-foreground">No history yet</div>
+                <div className="p-4 text-center text-sm text-muted-foreground">Sin historial aún</div>
               ) : (
                 historyData?.items.map((item) => (
                   <div 
@@ -190,7 +190,7 @@ export default function Home() {
           </div>
         </div>
 
-        {/* Right Panel: Code & Preview */}
+        {/* Panel derecho: Código y Vista previa */}
         <div className="flex flex-1 flex-col bg-background overflow-hidden relative">
           {!isGenerating && !currentCode && !selectedItemLoading ? (
             <div className="flex flex-1 items-center justify-center p-8">
@@ -199,15 +199,18 @@ export default function Home() {
                   <Code2 className="h-6 w-6 text-primary" />
                 </div>
                 <div>
-                  <h2 className="text-2xl font-bold tracking-tight">What will we build today?</h2>
-                  <p className="mt-2 text-muted-foreground">Describe the UI you want, and we'll generate the HTML, CSS, and JS required to make it reality.</p>
+                  <h2 className="text-2xl font-bold tracking-tight">¿Qué construimos hoy?</h2>
+                  <p className="mt-2 text-muted-foreground">Describe la interfaz que quieres y generaremos el HTML, CSS y JS necesarios para hacerla realidad.</p>
                 </div>
                 <div className="grid gap-2 text-sm">
-                  <Button variant="outline" className="justify-start text-muted-foreground font-normal hover:text-foreground" onClick={() => setPrompt("A pricing section with 3 tiers, featuring a highlighted pro plan")}>
-                    "A pricing section with 3 tiers, featuring a highlighted pro plan"
+                  <Button variant="outline" className="justify-start text-muted-foreground font-normal hover:text-foreground" onClick={() => setPrompt("Una sección de precios con 3 planes, destacando el plan pro")}>
+                    "Una sección de precios con 3 planes, destacando el plan pro"
                   </Button>
-                  <Button variant="outline" className="justify-start text-muted-foreground font-normal hover:text-foreground" onClick={() => setPrompt("A hero section for a SaaS product with a gradient background")}>
-                    "A hero section for a SaaS product with a gradient background"
+                  <Button variant="outline" className="justify-start text-muted-foreground font-normal hover:text-foreground" onClick={() => setPrompt("Una sección hero para un producto SaaS con fondo degradado")}>
+                    "Una sección hero para un producto SaaS con fondo degradado"
+                  </Button>
+                  <Button variant="outline" className="justify-start text-muted-foreground font-normal hover:text-foreground" onClick={() => setPrompt("Un portafolio personal moderno con sección de proyectos y contacto")}>
+                    "Un portafolio personal moderno con sección de proyectos y contacto"
                   </Button>
                 </div>
               </div>
@@ -224,16 +227,16 @@ export default function Home() {
                   <Loader2 className="h-8 w-8 animate-spin text-primary" />
                 </div>
               ) : currentCode ? (
-                <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="flex h-full flex-col">
+                <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "html" | "css" | "js" | "preview")} className="flex h-full flex-col">
                   <div className="flex items-center justify-between border-b border-border/40 px-4 py-2 shrink-0 bg-muted/30">
                     <TabsList className="bg-transparent space-x-1">
-                      {["html", "css", "js", "preview"].map((tab) => (
+                      {(["html", "css", "js", "preview"] as const).map((tab) => (
                         <TabsTrigger 
                           key={tab} 
                           value={tab}
                           className="data-[state=active]:bg-primary/10 data-[state=active]:text-primary capitalize px-4 rounded-full"
                         >
-                          {tab}
+                          {tab === "preview" ? "Vista previa" : tab.toUpperCase()}
                         </TabsTrigger>
                       ))}
                     </TabsList>
@@ -242,12 +245,12 @@ export default function Home() {
                       {activeTab !== "preview" && (
                         <Button variant="ghost" size="sm" onClick={() => copyToClipboard(currentCode[activeTab as keyof typeof currentCode] as string, activeTab)} className="h-8 gap-1.5">
                           {copiedStates[activeTab] ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                          {copiedStates[activeTab] ? "Copied!" : "Copy"}
+                          {copiedStates[activeTab] ? "¡Copiado!" : "Copiar"}
                         </Button>
                       )}
                       <Button variant="outline" size="sm" onClick={copyAll} className="h-8 gap-1.5 border-primary/20 hover:bg-primary/10">
                         {copiedStates["all"] ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                        {copiedStates["all"] ? "Copied All!" : "Copy All"}
+                        {copiedStates["all"] ? "¡Todo copiado!" : "Copiar todo"}
                       </Button>
                     </div>
                   </div>
